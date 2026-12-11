@@ -1,4 +1,4 @@
-hookpost
+/hookpost
 /bin/
 coverage.out
 .env
