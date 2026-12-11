@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hookpost · webhook delivery service in Go</title>
+<style>
+  :root {
+    --bg: #0b0e14; --panel: #121722; --panel2: #0f131c; --line: #232a38; --text: #e6e9ef; --muted: #8a93a6;
+    --green: #3ecf8e; --red: #ff6b6b; --amber: #f5b84a; --blue: #6aa8ff; --violet: #b08cff;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color: var(--blue); text-decoration: none; } a:hover { text-decoration: underline; }
+  header { display: flex; align-items: center; gap: 16px; padding: 16px 28px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .logo { font: 700 20px var(--mono); letter-spacing: -.5px; display: flex; align-items: center; gap: 8px; }
+  .logo .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .tag { color: var(--muted); } .spacer { flex: 1; }
+  main { padding: 20px 28px 40px; max-width: 1440px; margin: 0 auto; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .stat .k { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; }
+  .stat .v { font: 600 22px var(--mono); margin-top: 2px; }
+  .grid { display: grid; grid-template-columns: 340px 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; min-width: 0; }
+  h2 { font-size: 12.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 12px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  input, select, textarea { width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: inherit; }
+  textarea { font: 12.5px/1.5 var(--mono); min-height: 96px; resize: vertical; }
+  button { background: #2f6fed; color: #fff; border: 0; border-radius: 6px; padding: 8px 12px; font: 600 13.5px inherit; cursor: pointer; }
+  button:hover { background: #3d7bf5; }
+  button.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); font-weight: 500; }
+  button.ghost:hover { border-color: var(--muted); }
+  button.small { padding: 4px 9px; font-size: 12px; }
+  button:disabled { opacity: .45; cursor: default; }
+  .row-btns { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .row-btns button { flex: 1; }
+  .hint { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
+  .mono { font-family: var(--mono); font-size: 12.5px; }
+  .muted { color: var(--muted); }
+  .console { background: #07090d; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: 12px/1.6 var(--mono); max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
+  .console .req { color: var(--blue); } .console .ok { color: var(--green); } .console .err { color: var(--red); } .console .rep { color: var(--violet); }
+  .endpoints { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .ep { border: 1px solid var(--line); border-radius: 9px; padding: 12px; background: var(--panel2); display: flex; flex-direction: column; gap: 6px; }
+  .ep.off { border-color: #5a2a2a; }
+  .ep .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .ep .desc { font-size: 13px; }
+  .chips { display: flex; gap: 4px; flex-wrap: wrap; }
+  .chip { font: 11px var(--mono); padding: 1px 7px; border-radius: 999px; background: #1b2232; color: var(--muted); }
+  .bar { height: 6px; background: #1d2433; border-radius: 99px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--green); transition: width .4s; }
+  .pill { font: 11.5px var(--mono); padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .succeeded, .healthy { background: #0e2a1f; color: var(--green); }
+  .failed, .disabled { background: #2d1416; color: var(--red); }
+  .pending, .degraded { background: #2c2210; color: var(--amber); }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tr.row { cursor: pointer; } tr.row:hover td, tr.sel td { background: #182030; }
+  .num { text-align: right; font-family: var(--mono); white-space: nowrap; }
+  .two { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; }
+  @media (max-width: 1250px) { .two { grid-template-columns: 1fr; } }
+  .timeline { border-left: 2px solid var(--line); margin: 6px 0 0 6px; padding-left: 14px; }
+  .att { position: relative; padding: 0 0 12px; }
+  .att::before { content: ""; position: absolute; left: -20px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--red); }
+  .att.good::before { background: var(--green); }
+  .att .resp { font: 11.5px var(--mono); color: var(--muted); background: #07090d; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; margin-top: 4px; white-space: pre-wrap; word-break: break-all; }
+  pre.payload { font: 12px var(--mono); background: #07090d; border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow: auto; margin: 6px 0 0; max-height: 180px; }
+  .empty { color: var(--muted); padding: 16px 0; text-align: center; }
+  .ok-text { color: var(--green); } .bad-text { color: var(--red); }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><span class="dot"></span>hookpost</div>
+  <div class="tag">Webhook delivery service in Go: signed events, retries with backoff, circuit breaking, replay.</div>
+  <div class="spacer"></div>
+  <a href="https://github.com/Shashwat-tank/hookpost" target="_blank" rel="noopener">GitHub ↗</a>
+</header>
+<main>
+  <section class="stats">
+    <div class="stat"><div class="k">Events · 24h</div><div class="v" id="s-events">–</div></div>
+    <div class="stat"><div class="k">Delivered</div><div class="v ok-text" id="s-ok">–</div></div>
+    <div class="stat"><div class="k">Retrying</div><div class="v" style="color:var(--amber)" id="s-pending">–</div></div>
+    <div class="stat"><div class="k">Failed</div><div class="v bad-text" id="s-failed">–</div></div>
+    <div class="stat"><div class="k">First-try success</div><div class="v" id="s-first">–</div></div>
+    <div class="stat"><div class="k">p95 latency</div><div class="v" id="s-p95">–</div></div>
+  </section>
+
+  <div class="grid">
+    <div>
+      <section class="panel">
+        <h2>Send an event</h2>
+        <form id="send">
+          <label for="type">Event type</label>
+          <select id="type">
+            <option>order.created</option><option>order.paid</option><option>customer.updated</option>
+            <option>invoice.finalized</option><option>refund.created</option>
+          </select>
+          <label for="payload">data (JSON)</label>
+          <textarea id="payload" spellcheck="false"></textarea>
+          <div class="row-btns">
+            <button id="send-btn">Send event</button>
+            <button type="button" class="ghost" id="burst">Burst ×10</button>
+          </div>
+          <div class="row-btns">
+            <button type="button" class="ghost" id="resend" disabled>Resend same request</button>
+          </div>
+        </form>
+        <p class="hint">Each send carries an <span class="mono">Idempotency-Key</span>. "Resend same request" reuses it, so the server replays the first response and no duplicate event goes out.</p>
+      </section>
+      <section class="panel">
+        <h2>API console</h2>
+        <div class="console" id="console"><span class="muted placeholder">Requests you make appear here.</span></div>
+      </section>
+    </div>
+
+    <div style="min-width:0">
+      <section class="panel">
+        <h2>Endpoints <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">routing by event type</span></h2>
+        <div class="endpoints" id="endpoints"><div class="empty">Loading…</div></div>
+      </section>
+      <div class="two">
+        <section class="panel">
+          <h2>Deliveries</h2>
+          <table>
+            <thead><tr><th>Event</th><th>Endpoint</th><th>Status</th><th class="num">Tries</th><th class="num">Next / last</th></tr></thead>
+            <tbody id="deliveries"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody>
+          </table>
+        </section>
+        <section class="panel">
+          <h2 id="detail-title">Delivery detail</h2>
+          <div id="detail" class="empty">Click a delivery to see every attempt, response and retry.</div>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+const KEY = {{.Key}};
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const rel = (t) => {
+  const s = (new Date(t) - Date.now()) / 1000, a = Math.abs(s);
+  const txt = a < 60 ? Math.round(a) + "s" : a < 3600 ? Math.round(a / 60) + "m" : Math.round(a / 3600) + "h";
+  return s > 0 ? "in " + txt : txt + " ago";
+};
+const samples = {
+  "order.created": { order: "ord_" + Math.floor(Math.random() * 9000 + 1000), amount: 4999, currency: "usd" },
+  "order.paid": { order: "ord_5001", amount: 4999, currency: "usd", payment_method: "card" },
+  "customer.updated": { customer: "cus_1042", changes: { email: "ada@example.org" } },
+  "invoice.finalized": { invoice: "in_778", amount_due: 12000, due_date: "2027-01-15" },
+  "refund.created": { refund: "re_31", order: "ord_5001", amount: 1500 },
+};
+let selected = null, last = null, epNames = {};
+
+function setSample() { $("payload").value = JSON.stringify(samples[$("type").value], null, 2); }
+$("type").addEventListener("change", setSample); setSample();
+
+function log(html) {
+  const c = $("console");
+  if (c.querySelector(".placeholder")) c.innerHTML = "";
+  c.insertAdjacentHTML("afterbegin", html + "\n");
+}
+
+async function api(method, path, body, idem) {
+  const headers = { Authorization: "Bearer " + KEY };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (idem) headers["Idempotency-Key"] = idem;
+  const res = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+  const data = await res.json();
+  if (method !== "GET") {
+    const replay = res.headers.get("Idempotent-Replayed") === "true";
+    const summary = res.ok ? (data.id ? data.id + (data.deliveries_queued !== undefined ? ` → ${data.deliveries_queued} deliveries` : "") : data.deliveries_queued !== undefined ? data.deliveries_queued + " deliveries queued" : "")
+      : data.error.code + ": " + data.error.message;
+    log(`<span class="req">${method} ${esc(path)}</span>${idem ? ` <span class="muted">key=${esc(idem.slice(0, 8))}…</span>` : ""}\n  <span class="${res.ok ? "ok" : "err"}">${res.status}</span>` +
+      `${replay ? ' <span class="rep">Idempotent-Replayed</span>' : ""} ${esc(summary)}`);
+  }
+  if (!res.ok) throw new Error(data.error.message);
+  return data;
+}
+
+function payload() { try { return JSON.parse($("payload").value); } catch { return null; } }
+
+$("send").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const data = payload();
+  if (data === null) return log('<span class="err">payload is not valid JSON</span>');
+  last = { body: { type: $("type").value, data }, key: crypto.randomUUID() };
+  $("resend").disabled = false;
+  await api("POST", "/v1/events", last.body, last.key).catch(() => {});
+  refresh();
+});
+$("resend").addEventListener("click", async () => {
+  if (last) await api("POST", "/v1/events", last.body, last.key).catch(() => {});
+  refresh();
+});
+$("burst").addEventListener("click", async () => {
+  const types = Object.keys(samples);
+  await Promise.all(Array.from({ length: 10 }, (_, i) => {
+    const t = types[i % types.length];
+    return api("POST", "/v1/events", { type: t, data: samples[t] }, crypto.randomUUID()).catch(() => {});
+  }));
+  refresh();
+});
+
+async function toggle(id, enabled) { await api("PATCH", "/v1/endpoints/" + id, { enabled }).catch(() => {}); refresh(); }
+async function retry(id) { await api("POST", `/v1/deliveries/${id}/retry`, undefined, crypto.randomUUID()).catch(() => {}); refresh(); }
+
+function health(ep, h) {
+  if (!ep.enabled) return ["disabled", "disabled"];
+  if (ep.consecutive_failures > 0) return ["degraded", `failing · ${ep.consecutive_failures} in a row`];
+  return ["healthy", "healthy"];
+}
+
+async function refresh() {
+  try {
+    const [stats, eps, dls] = await Promise.all([api("GET", "/v1/stats"), api("GET", "/v1/endpoints"), api("GET", "/v1/deliveries?limit=14")]);
+    $("s-events").textContent = stats.events;
+    $("s-ok").textContent = stats.deliveries.succeeded;
+    $("s-pending").textContent = stats.deliveries.pending;
+    $("s-failed").textContent = stats.deliveries.failed;
+    $("s-first").textContent = stats.attempts ? Math.round(stats.first_attempt_success_rate * 100) + "%" : "–";
+    $("s-p95").textContent = stats.attempts ? Math.round(stats.latency_p95_ms) + " ms" : "–";
+
+    const hs = Object.fromEntries(stats.endpoints.map((h) => [h.id, h]));
+    epNames = Object.fromEntries(eps.data.map((e) => [e.id, e.id.replace("ep_demo_", "").replace(/^ep_/, "ep_")]));
+    $("endpoints").innerHTML = eps.data.map((ep) => {
+      const h = hs[ep.id] || { attempts: 0, success_rate: 0, pending: 0 };
+      const [cls, label] = health(ep, h);
+      const rate = h.attempts ? Math.round(h.success_rate * 100) : null;
+      return `<div class="ep ${ep.enabled ? "" : "off"}">
+        <div class="top"><span class="mono">${esc(epNames[ep.id])}</span><span class="pill ${cls}">${esc(label)}</span></div>
+        <div class="desc">${esc(ep.description || ep.url)}</div>
+        <div class="chips">${(ep.event_types.length ? ep.event_types : ["all events"]).map((f) => `<span class="chip">${esc(f)}</span>`).join("")}</div>
+        <div class="bar" title="success rate of attempts, last 24h"><div style="width:${rate ?? 0}%;background:${rate === null ? "transparent" : rate > 90 ? "var(--green)" : rate > 50 ? "var(--amber)" : "var(--red)"}"></div></div>
+        <div class="top muted" style="font-size:12px"><span>${rate === null ? "no attempts yet" : rate + "% of " + h.attempts + " attempts ok"} · ${h.pending} queued</span>
+          <button class="ghost small" onclick="toggle('${ep.id}', ${!ep.enabled})">${ep.enabled ? "Disable" : "Re-enable"}</button></div>
+        ${ep.disabled_reason ? `<div class="bad-text" style="font-size:12px">${esc(ep.disabled_reason)}</div>` : ""}
+      </div>`;
+    }).join("") || `<div class="empty">No endpoints.</div>`;
+
+    $("deliveries").innerHTML = dls.data.map((d) => `
+      <tr class="row ${d.id === selected ? "sel" : ""}" data-id="${d.id}">
+        <td class="mono">${esc(d.event_type)}</td><td class="mono muted">${esc(epNames[d.endpoint] || d.endpoint)}</td>
+        <td><span class="pill ${d.status}">${d.status}</span></td><td class="num">${d.attempts}</td>
+        <td class="num muted">${d.status === "pending" && d.next_attempt_at ? rel(d.next_attempt_at) : (d.last_status_code ?? "–")}</td>
+      </tr>`).join("") || `<tr><td colspan="5" class="empty">No deliveries yet. Send an event.</td></tr>`;
+    document.querySelectorAll("tr.row").forEach((tr) => tr.onclick = () => { selected = tr.dataset.id; refresh(); });
+    if (selected) await showDetail(selected);
+  } catch (e) { console.error(e); }
+}
+
+async function showDetail(id) {
+  const d = await api("GET", "/v1/deliveries/" + id);
+  const event = await api("GET", "/v1/events/" + d.event);
+  $("detail-title").innerHTML = `Delivery detail <span class="pill ${d.status}">${d.status}</span>`;
+  const att = d.attempt_log.map((a) => {
+    const good = a.status_code >= 200 && a.status_code < 300;
+    return `<div class="att ${good ? "good" : ""}"><span class="mono">#${a.attempt}</span> · <b class="${good ? "ok-text" : "bad-text"}">${a.status_code ?? "no response"}</b>
+      <span class="muted"> · ${a.duration_ms} ms · ${rel(a.created)}</span>${a.error && !a.status_code ? `<div class="resp">${esc(a.error)}</div>` : ""}
+      ${a.response_body ? `<div class="resp">${esc(a.response_body.trim())}</div>` : ""}</div>`;
+  }).join("");
+  const next = d.status === "pending" && d.next_attempt_at ? `<div class="att"><span class="muted">next attempt ${rel(d.next_attempt_at)} (exponential backoff)</span></div>` : "";
+  $("detail").className = "";
+  $("detail").innerHTML = `
+    <div class="mono muted" style="margin-bottom:8px">${esc(d.id)} → ${esc(epNames[d.endpoint] || d.endpoint)}</div>
+    <div class="timeline">${att || '<div class="att"><span class="muted">waiting for first attempt…</span></div>'}${next}</div>
+    ${d.status !== "pending" ? `<button class="ghost small" onclick="retry('${d.id}')">Redeliver</button>` : ""}
+    <div class="muted" style="margin-top:12px;font-size:12px">Event <span class="mono">${esc(event.id)}</span> · ${esc(event.type)}</div>
+    <pre class="payload">${esc(JSON.stringify(event.data, null, 2))}</pre>`;
+}
+
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>

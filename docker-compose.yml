@@ -1,0 +1,23 @@
+# Local stack: Postgres + Hookpost in demo mode. Open http://localhost:8080
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: hookpost
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      retries: 20
+  app:
+    build: .
+    ports: ["8080:8080"]
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/hookpost?sslmode=disable
+      DEMO_MODE: "true"
+      PUBLIC_URL: http://app:8080 # the demo receivers are reached from inside the container network
+      ALLOW_PRIVATE_WEBHOOKS: "true"
+      API_KEYS: sk_test_local
+    depends_on:
+      db:
+        condition: service_healthy

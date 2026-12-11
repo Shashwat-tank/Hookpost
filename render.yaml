@@ -1,0 +1,16 @@
+# Render Blueprint: one free Docker web service. Postgres comes from Neon (free tier);
+# paste its connection string as DATABASE_URL when Render asks.
+services:
+  - type: web
+    name: hookpost
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: DEMO_MODE
+        value: "true"
+      - key: API_KEYS
+        generateValue: true
