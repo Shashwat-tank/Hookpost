@@ -4,7 +4,7 @@
 
 **A webhook delivery service written in Go.** Your app sends hookpost an event. Hookpost sends it to every customer endpoint subscribed to that event type. Each delivery is signed with HMAC-SHA256. Failed deliveries are retried with exponential backoff, and every attempt is logged. Endpoints that keep failing are switched off by a circuit breaker. It's the part of a platform like Stripe or GitHub that tells other systems what happened.
 
-**Live demo:** _coming soon_ · stack: Go 1.25 standard library `net/http`, PostgreSQL (`pgx`), Docker, GitHub Actions
+**Live demo:** [hookpost.onrender.com](https://hookpost.onrender.com) (free tier, so the first load can take ~30s while it wakes up) · stack: Go 1.25 standard library `net/http`, PostgreSQL (`pgx`), Docker, GitHub Actions
 
 ![Dashboard](docs/dashboard.png)
 
