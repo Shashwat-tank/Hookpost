@@ -5,6 +5,7 @@ services:
     name: hookpost
     runtime: docker
     plan: free
+    region: ohio # same AWS region as the Neon database (us-east-2)
     healthCheckPath: /healthz
     autoDeploy: true
     envVars:
